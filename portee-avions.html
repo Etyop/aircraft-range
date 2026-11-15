@@ -1,0 +1,335 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Portée des avions – MSFS 2024</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<style>
+  :root{--bg:#10151c;--panel:#18202a;--line:#2a3542;--txt:#e6edf3;--mut:#8b9bb0;--acc:#4da3ff}
+  *{box-sizing:border-box}
+  html,body{margin:0;height:100%;font:14px/1.4 system-ui,-apple-system,Segoe UI,Roboto,sans-serif;background:var(--bg);color:var(--txt)}
+  #app{display:flex;height:100%}
+  #side{width:340px;max-width:45vw;overflow-y:auto;background:var(--panel);border-right:1px solid var(--line);padding:14px;display:flex;flex-direction:column;gap:14px}
+  #map{flex:1;background:#aad3df}
+  h1{font-size:17px;margin:0}
+  h2{font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--mut);margin:0 0 6px}
+  .sub{color:var(--mut);font-size:12px}
+  .ac{display:flex;align-items:center;gap:8px;width:100%;padding:8px 10px;margin-bottom:5px;border:1px solid var(--line);border-radius:8px;background:#1d2733;color:var(--txt);cursor:pointer;text-align:left;font:inherit}
+  .ac:hover{border-color:#44566b}
+  .ac.on{border-color:var(--acc);background:#1f3147}
+  .dot{width:12px;height:12px;border-radius:50%;flex:none}
+  .ac .n{flex:1}.ac .r{color:var(--mut);font-size:12px;white-space:nowrap}
+  input[type=text],input[type=number],select{width:100%;padding:7px 9px;background:#0f151c;border:1px solid var(--line);border-radius:6px;color:var(--txt);font:inherit}
+  button.b{padding:7px 10px;background:#243244;border:1px solid var(--line);border-radius:6px;color:var(--txt);cursor:pointer;font:inherit}
+  button.b:hover{border-color:var(--acc)} button.b.on{background:var(--acc);color:#04111f;border-color:var(--acc)}
+  .row{display:flex;gap:6px;align-items:center}.row>*{flex:1}
+  label.ck{display:flex;gap:8px;align-items:center;cursor:pointer}
+  input[type=range]{width:100%}
+  .big{font-size:26px;font-weight:600}
+  .res{padding:8px;border:1px solid var(--line);border-radius:6px;cursor:pointer;margin-top:5px;background:#1d2733}
+  .res:hover{border-color:var(--acc)}
+  table{width:100%;border-collapse:collapse;font-size:12.5px}
+  td{padding:3px 4px;border-top:1px solid var(--line)}
+  .ok{color:#4cd58a}.ko{color:#ff6b6b}
+  .x{background:none;border:0;color:var(--mut);cursor:pointer;font-size:15px;padding:0 4px;flex:none}
+  .x:hover{color:#ff6b6b}
+  details summary{cursor:pointer;color:var(--mut)}
+  @media(max-width:700px){#app{flex-direction:column-reverse}#side{width:100%;max-width:none;height:48%}#map{height:52%;flex:none}}
+</style>
+</head>
+<body>
+<div id="app">
+  <aside id="side">
+    <div><h1>✈ Portée des avions</h1><div class="sub">Flight Simulator 2024 · cercle géodésique sur OpenStreetMap</div></div>
+
+    <section><h2>Avion</h2><div id="aclist"></div></section>
+
+    <section>
+      <h2>Départ</h2>
+      <div class="row"><input id="q" type="text" placeholder="ICAO (LFPG), IATA (CDG) ou lieu…"><button class="b" id="go" style="flex:none">OK</button></div>
+      <div id="results"></div>
+      <div class="sub" id="orig" style="margin-top:6px"></div>
+      <div class="row" style="margin-top:6px">
+        <button class="b on" id="mOrig">📍 Clic = départ</button>
+        <button class="b" id="mDest">🎯 Clic = arrivée</button>
+      </div>
+    </section>
+
+    <section>
+      <h2>Rayon calculé</h2>
+      <div class="big" id="radius">–</div>
+      <div class="sub" id="radiusSub"></div>
+      <div style="margin-top:10px">
+        <div class="row"><span>Réserve / marge</span><span style="text-align:right" id="resv">5 %</span></div>
+        <input type="range" id="reserve" min="0" max="25" value="5">
+      </div>
+      <label class="ck" style="margin-top:6px"><input type="checkbox" id="rt"> Aller-retour (rayon ÷ 2)</label>
+      <label class="ck" style="margin-top:6px"><input type="checkbox" id="all"> Comparer tous les avions</label>
+      <div class="row" style="margin-top:8px">
+        <label style="flex:1.3">Portée de base (nm)<input type="number" id="rng" min="100" max="12000" step="10"></label>
+        <button class="b" id="rst" style="flex:none;align-self:end">Réinit.</button>
+      </div>
+      <div class="row" style="margin-top:6px"><label>Unité
+        <select id="unit"><option value="nm">Milles nautiques</option><option value="km">Kilomètres</option></select></label></div>
+    </section>
+
+    <section id="destbox" style="display:none">
+      <h2>Arrivée</h2>
+      <div id="dest"></div>
+    </section>
+
+    <details>
+      <summary>Ajouter un avion</summary>
+      <div style="display:grid;gap:6px;margin-top:8px">
+        <input id="nName" type="text" placeholder="Nom (ex. PMDG 777F)">
+        <div class="row"><input id="nRange" type="number" placeholder="Portée nm"><input id="nMach" type="number" step="0.01" placeholder="Mach croisière"></div>
+        <button class="b" id="nAdd">Ajouter</button>
+      </div>
+    </details>
+
+    <div class="sub">Portées = valeurs constructeur approximatives (charge typique). Dans le sim, la portée réelle dépend de la masse, du vent et du niveau de vol : ajustez la marge ou la portée de base selon votre expérience.</div>
+  </aside>
+  <div id="map"></div>
+</div>
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script>
+"use strict";
+/* ---------- Données avions (portée max en nm, Mach de croisière) ---------- */
+const DEFAULT_AC = [
+  {id:"b737-700", name:"PMDG 737-700",           range:3365, mach:0.785, color:"#4da3ff"},
+  {id:"b777-200er",name:"PMDG 777-200ER",        range:7065, mach:0.84,  color:"#ff9f43"},
+  {id:"a350-900", name:"iniBuilds A350-900",     range:8100, mach:0.85,  color:"#4cd58a"},
+  {id:"a350-1000",name:"iniBuilds A350-1000",    range:8700, mach:0.85,  color:"#2ec4b6"},
+  {id:"a340-600", name:"Aerosoft/Toliss A340-600 Pro", range:7800, mach:0.82, color:"#c77dff"},
+  {id:"e170",     name:"FlightSimStudio E170",   range:2150, mach:0.78,  color:"#ff6b6b"},
+  {id:"e175",     name:"FlightSimStudio E175",   range:2200, mach:0.78,  color:"#ffd166"}
+];
+const PALETTE=["#f72585","#90be6d","#00b4d8","#f9c74f","#b5179e","#8ecae6"];
+const NM=1.852, R_EARTH=6371.0088, SOUND_FL350=573; // kt
+
+/* ---------- Persistance (facultative) ---------- */
+let store={custom:[],over:{}};
+try{const s=localStorage.getItem("msfs-range");if(s)store=Object.assign(store,JSON.parse(s));}catch(e){}
+function save(){try{localStorage.setItem("msfs-range",JSON.stringify(store));}catch(e){}}
+const aircraft=()=>DEFAULT_AC.concat(store.custom).map(a=>Object.assign({},a,{base:a.range,range:store.over[a.id]||a.range}));
+
+/* ---------- État ---------- */
+const st={sel:"b737-700",origin:{lat:49.0097,lon:2.5479,name:"Paris-Charles de Gaulle (LFPG)"},dest:null,mode:"origin"};
+let unit="nm";
+const $=id=>document.getElementById(id);
+const fmt=(nm)=>unit==="nm"?Math.round(nm).toLocaleString("fr-FR")+" nm":Math.round(nm*NM).toLocaleString("fr-FR")+" km";
+const rad=d=>d*Math.PI/180, deg=r=>r*180/Math.PI;
+
+/* ---------- Géométrie sphérique ---------- */
+function haversineKm(a,b){
+  const dφ=rad(b.lat-a.lat),dλ=rad(b.lon-a.lon);
+  const h=Math.sin(dφ/2)**2+Math.cos(rad(a.lat))*Math.cos(rad(b.lat))*Math.sin(dλ/2)**2;
+  return 2*R_EARTH*Math.asin(Math.min(1,Math.sqrt(h)));
+}
+// Points du cercle de rayon angulaire d (rad), longitudes "dépliées" (continues)
+function ring(lat0,lon0,d,n=360){
+  const φ=rad(lat0),pts=[];let prev=lon0;
+  for(let i=0;i<=n;i++){
+    const b=2*Math.PI*i/n;
+    const lat=Math.asin(Math.sin(φ)*Math.cos(d)+Math.cos(φ)*Math.sin(d)*Math.cos(b));
+    let lon=lon0+deg(Math.atan2(Math.sin(b)*Math.sin(d)*Math.cos(φ),Math.cos(d)-Math.sin(φ)*Math.sin(lat)));
+    while(lon-prev>180)lon-=360; while(lon-prev<-180)lon+=360;
+    prev=lon; pts.push([deg(lat),lon]);
+  }
+  return pts;
+}
+const clampLat=l=>Math.max(-85,Math.min(85,l));
+const OFFS=[-720,-360,0,360,720];
+/* Renvoie {polys:[latlngs…] (zones remplies, trous éventuels), lines:[latlngs…] (contours)} */
+function circleShapes(lat0,lon0,rKm){
+  const d=rKm/R_EARTH, φ=rad(lat0);
+  const dN=Math.PI/2-φ, dS=Math.PI/2+φ;
+  const inN=d>dN, inS=d>dS;
+  const shift=(pts,k)=>pts.map(p=>[clampLat(p[0]),p[1]+k]);
+  const polys=[],lines=[];
+  if(d>=Math.PI){return{polys:[[[-85,-1080],[-85,1080],[85,1080],[85,-1080]]],lines:[]};}
+  if(!inN&&!inS){
+    const pts=ring(lat0,lon0,d);
+    OFFS.forEach(k=>{const s=shift(pts,k);polys.push(s);lines.push(s);});
+  }else if(inN&&inS){
+    // tout est atteignable sauf une calotte autour de l'antipode
+    const hole=ring(-lat0,lon0+180,Math.PI-d);
+    const holes=OFFS.map(k=>shift(hole,k));
+    holes.forEach(h=>lines.push(h));
+    return{holed:[[[-85,-1080],[-85,1080],[85,1080],[85,-1080]]].concat(holes),polys:[],lines};
+  }else{
+    let pts=ring(lat0,lon0,d);
+    if(pts[pts.length-1][1]<pts[0][1])pts=pts.reverse();
+    const edge=inN?85:-85, a=pts[0][1], b=pts[pts.length-1][1];
+    const base=pts.map(p=>[clampLat(p[0]),p[1]]);
+    OFFS.forEach(k=>{
+      const s=base.map(p=>[p[0],p[1]+k]);
+      lines.push(s);
+      polys.push(s.concat([[edge,b+k],[edge,a+k]]));
+    });
+  }
+  return{polys,lines};
+}
+
+/* ---------- Carte ---------- */
+const map=L.map("map",{worldCopyJump:true,minZoom:2,zoomControl:true}).setView([st.origin.lat,st.origin.lon],4);
+/* OpenStreetMap exige un Referer : OK une fois hébergé (http/https), refusé en file://.
+   En local, repli sur un fond Esri sans clé. */
+if(location.protocol==="http:"||location.protocol==="https:"){
+  L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png",{maxZoom:19,attribution:'&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'}).addTo(map);
+}else{
+  L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}",{maxZoom:18,attribution:"Tiles &copy; Esri (aperçu local — OpenStreetMap une fois hébergé)"}).addTo(map);
+}
+const layer=L.layerGroup().addTo(map);
+let marker=L.marker([st.origin.lat,st.origin.lon],{draggable:true}).addTo(map);
+let destMarker=null,destLine=null;
+marker.on("dragend",()=>{const p=marker.getLatLng();setOrigin(p.lat,wrap(p.lng),"Point personnalisé",false);});
+const wrap=l=>((l+540)%360+360)%360-180;
+
+function effRadiusNm(a){
+  const res=+$("reserve").value/100, rt=$("rt").checked?2:1;
+  return a.range*(1-res)/rt;
+}
+function drawRing(a,primary){
+  const rNm=effRadiusNm(a), s=circleShapes(st.origin.lat,st.origin.lon,rNm*NM);
+  const common={color:a.color,weight:primary?3:2,dashArray:primary?null:"6 6"};
+  if(s.holed){
+    L.polygon(s.holed,Object.assign({},common,{fillColor:a.color,fillOpacity:primary?0.18:0.04,stroke:false,interactive:false})).addTo(layer);
+    s.lines.forEach(l=>L.polyline(l,common).bindTooltip(a.name+" – "+fmt(rNm),{sticky:true}).addTo(layer));
+    return;
+  }
+  s.polys.forEach(p=>L.polygon(p,{stroke:false,fillColor:a.color,fillOpacity:primary?0.18:0.0,interactive:false}).addTo(layer));
+  s.lines.forEach(l=>L.polyline(l,common).bindTooltip(a.name+" – "+fmt(rNm),{sticky:true}).addTo(layer));
+}
+function render(){
+  layer.clearLayers();
+  const list=aircraft(), cur=list.find(a=>a.id===st.sel)||list[0];
+  if($("all").checked)list.filter(a=>a.id!==cur.id).forEach(a=>drawRing(a,false));
+  drawRing(cur,true);
+  marker.setLatLng([st.origin.lat,st.origin.lon]);
+  // UI
+  $("radius").textContent=fmt(effRadiusNm(cur));
+  const t=effRadiusNm(cur)/(cur.mach*SOUND_FL350);
+  $("radiusSub").textContent=cur.name+" · ≈ "+Math.floor(t)+" h "+String(Math.round((t%1)*60)).padStart(2,"0")+" de vol en croisière (M"+cur.mach+", FL350)";
+  $("resv").textContent=$("reserve").value+" %";
+  $("rng").value=cur.range;
+  $("orig").textContent="📍 "+st.origin.name+" ("+st.origin.lat.toFixed(3)+", "+st.origin.lon.toFixed(3)+")";
+  renderList(list); renderDest(list,cur);
+}
+function renderList(list){
+  const box=$("aclist");box.innerHTML="";
+  list.forEach(a=>{
+    const b=document.createElement("button");b.className="ac"+(a.id===st.sel?" on":"");
+    b.innerHTML='<span class="dot" style="background:'+a.color+'"></span><span class="n"></span><span class="r">'+fmt(a.range)+'</span>';
+    b.querySelector(".n").textContent=a.name;
+    b.onclick=()=>{st.sel=a.id;render();zoomFor(effRadiusNm(a)*NM);};
+    if(store.custom.some(c=>c.id===a.id)){
+      const x=document.createElement("span");x.className="x";x.textContent="✕";x.title="Supprimer";
+      x.onclick=e=>{e.stopPropagation();store.custom=store.custom.filter(c=>c.id!==a.id);delete store.over[a.id];if(st.sel===a.id)st.sel=DEFAULT_AC[0].id;save();render();};
+      b.appendChild(x);
+    }
+    box.appendChild(b);
+  });
+}
+function renderDest(list,cur){
+  if(destMarker){map.removeLayer(destMarker);destMarker=null;}
+  if(destLine){map.removeLayer(destLine);destLine=null;}
+  if(!st.dest){$("destbox").style.display="none";return;}
+  $("destbox").style.display="";
+  const dKm=haversineKm(st.origin,st.dest), dNm=dKm/NM;
+  destMarker=L.circleMarker([st.dest.lat,st.dest.lon],{radius:7,color:"#fff",weight:2,fillColor:"#e63946",fillOpacity:1}).addTo(map);
+  destLine=L.polyline(gcPath(st.origin,st.dest),{color:"#e63946",weight:2,dashArray:"4 4"}).addTo(map);
+  let h='<div><b>'+fmt(dNm)+'</b> <span class="sub">(grand cercle)</span></div><table>';
+  list.forEach(a=>{
+    const ok=dNm<=a.range*(1-$("reserve").value/100);
+    const t=dNm/(a.mach*SOUND_FL350);
+    h+='<tr><td><span class="dot" style="display:inline-block;background:'+a.color+'"></span> '+esc(a.name)+'</td><td class="'+(ok?"ok":"ko")+'">'+(ok?"✔":"✘")+'</td><td>'+Math.floor(t)+'h'+String(Math.round((t%1)*60)).padStart(2,"0")+'</td></tr>';
+  });
+  $("dest").innerHTML=h+'</table><button class="b" style="margin-top:6px" id="clr">Effacer l\'arrivée</button>';
+  $("clr").onclick=()=>{st.dest=null;render();};
+}
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+function gcPath(a,b,n=64){
+  const φ1=rad(a.lat),λ1=rad(a.lon),φ2=rad(b.lat),λ2=rad(b.lon);
+  const d=haversineKm(a,b)/R_EARTH;const pts=[];let prev=a.lon;
+  if(d===0)return[[a.lat,a.lon]];
+  for(let i=0;i<=n;i++){
+    const f=i/n,A=Math.sin((1-f)*d)/Math.sin(d),B=Math.sin(f*d)/Math.sin(d);
+    const x=A*Math.cos(φ1)*Math.cos(λ1)+B*Math.cos(φ2)*Math.cos(λ2);
+    const y=A*Math.cos(φ1)*Math.sin(λ1)+B*Math.cos(φ2)*Math.sin(λ2);
+    const z=A*Math.sin(φ1)+B*Math.sin(φ2);
+    let lon=deg(Math.atan2(y,x));
+    while(lon-prev>180)lon-=360;while(lon-prev<-180)lon+=360;prev=lon;
+    pts.push([deg(Math.atan2(z,Math.hypot(x,y))),lon]);
+  }
+  return pts;
+}
+function zoomFor(rKm){
+  const z=rKm>12000?2:rKm>6000?3:rKm>3000?4:rKm>1500?5:6;
+  map.setView([st.origin.lat,st.origin.lon],Math.max(z,map.getMinZoom()));
+}
+function setOrigin(lat,lon,name,recenter=true){
+  st.origin={lat,lon,name};
+  render();
+  if(recenter){const cur=aircraft().find(a=>a.id===st.sel);zoomFor(effRadiusNm(cur)*NM);}
+}
+
+/* ---------- Interactions ---------- */
+map.on("click",e=>{
+  const lat=e.latlng.lat,lon=wrap(e.latlng.lng);
+  if(st.mode==="origin")setOrigin(lat,lon,"Point choisi sur la carte",false);
+  else{st.dest={lat,lon};render();}
+});
+function setMode(m){st.mode=m;$("mOrig").classList.toggle("on",m==="origin");$("mDest").classList.toggle("on",m==="dest");}
+$("mOrig").onclick=()=>setMode("origin");$("mDest").onclick=()=>setMode("dest");
+["reserve","rt","all"].forEach(id=>$(id).addEventListener("input",render));
+$("unit").onchange=e=>{unit=e.target.value;render();};
+$("rng").onchange=e=>{const v=+e.target.value;if(v>0){store.over[st.sel]=v;save();render();}};
+$("rst").onclick=()=>{delete store.over[st.sel];save();render();};
+$("nAdd").onclick=()=>{
+  const name=$("nName").value.trim(),r=+$("nRange").value,m=+$("nMach").value||0.8;
+  if(!name||!(r>0))return;
+  const id="c"+Date.now();
+  store.custom.push({id,name,range:r,mach:m,color:PALETTE[store.custom.length%PALETTE.length]});
+  st.sel=id;save();$("nName").value=$("nRange").value=$("nMach").value="";render();
+};
+
+/* ---------- Recherche (Overpass pour ICAO/IATA, sinon Nominatim) ---------- */
+async function overpassCode(code){
+  const key=code.length===4?"icao":"iata";
+  const q='[out:json][timeout:15];nwr["aeroway"="aerodrome"]["'+key+'"="'+code.toUpperCase()+'"];out center 3;';
+  const r=await fetch("https://overpass-api.de/api/interpreter",{method:"POST",body:"data="+encodeURIComponent(q),headers:{"Content-Type":"application/x-www-form-urlencoded"}});
+  const j=await r.json();
+  return j.elements.map(e=>({lat:e.lat??e.center.lat,lon:e.lon??e.center.lon,name:(e.tags.name||code.toUpperCase())+" ("+code.toUpperCase()+")"}));
+}
+async function nominatim(q){
+  const r=await fetch("https://nominatim.openstreetmap.org/search?format=json&limit=5&q="+encodeURIComponent(q),{headers:{"Accept":"application/json"}});
+  const j=await r.json();
+  return j.map(e=>({lat:+e.lat,lon:+e.lon,name:e.display_name}));
+}
+async function search(){
+  const q=$("q").value.trim();if(!q)return;
+  const box=$("results");box.innerHTML='<div class="sub">Recherche…</div>';
+  let res=[];
+  try{
+    if(/^[A-Za-z]{3,4}$/.test(q)){try{res=await overpassCode(q);}catch(e){}}
+    if(!res.length)res=await nominatim(q);
+  }catch(e){box.innerHTML='<div class="sub ko">Recherche impossible (réseau ?). Cliquez sur la carte.</div>';return;}
+  box.innerHTML="";
+  if(!res.length){box.innerHTML='<div class="sub">Aucun résultat.</div>';return;}
+  res.forEach(r=>{
+    const d=document.createElement("div");d.className="res";d.textContent=r.name;
+    d.onclick=()=>{box.innerHTML="";setOrigin(r.lat,r.lon,r.name);};
+    box.appendChild(d);
+  });
+  if(res.length===1)box.firstChild.click();
+}
+$("go").onclick=search;
+$("q").addEventListener("keydown",e=>{if(e.key==="Enter")search();});
+
+render();
+</script>
+</body>
+</html>
