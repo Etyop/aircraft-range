@@ -69,6 +69,18 @@
         <button class="b tq" data-m="240" style="flex:none">4h</button>
       </div>
       <div class="sub" id="trinfo" style="margin-top:4px"></div>
+      <div style="margin-top:10px;padding-top:10px;border-top:1px solid var(--line)">
+        <div class="row">
+          <select id="rndt">
+            <option value="LM" selected>Destinations : hubs + régionaux</option>
+            <option value="L">Destinations : grands hubs</option>
+            <option value="LMS">Destinations : tous</option>
+          </select>
+        </div>
+        <label class="ck" style="margin-top:6px"><input type="checkbox" id="rndo"> Départ aléatoire aussi</label>
+        <button class="b" id="rnd" style="width:100%;margin-top:6px">🎲 Vol aléatoire (durée ci-dessus)</button>
+        <div class="sub" id="rndinfo" style="margin-top:6px"></div>
+      </div>
     </section>
 
     <section>
@@ -86,8 +98,8 @@
       </div>
       <label class="ck" style="margin-top:6px"><input type="checkbox" id="rt"> Aller-retour (rayon ÷ 2)</label>
       <label class="ck" style="margin-top:6px"><input type="checkbox" id="all"> Comparer tous les avions</label>
-      <label class="ck" style="margin-top:6px"><input type="checkbox" id="apt"> Afficher les aéroports</label>
-      <div id="aptopts" style="margin:4px 0 0 26px;display:none">
+      <label class="ck" style="margin-top:6px"><input type="checkbox" id="apt" checked> Afficher les aéroports</label>
+      <div id="aptopts" style="margin:4px 0 0 26px">
         <select id="aptf">
           <option value="auto">Auto (selon le zoom)</option>
           <option value="L">Grands hubs seulement</option>
@@ -132,16 +144,16 @@
 /* Poids SimBrief (lb) : oew=masse à vide, mzfw=sans carburant max, mtow, mfw=carburant max.
    paxT = pax « typique » (config standard), range = portée typique publiée (nm) servant de calibration. */
 const DEFAULT_AC = [
-  {id:"b737-700", name:"PMDG 737-700",           range:3260, mach:0.785, color:"#4da3ff", w:{oew:84119, mzfw:121700,mtow:154500,mfw:46100, paxT:126}},
-  {id:"b777-200er",name:"PMDG 777-200ER",        range:7065, mach:0.84,  color:"#ff9f43", w:{oew:312800,mzfw:442000,mtow:656000,mfw:301500,paxT:301}},
-  {id:"a350-900", name:"iniBuilds A350-900",     range:8100, mach:0.85,  color:"#4cd58a", w:{oew:312567,mzfw:431445,mtow:590839,mfw:238827,paxT:300}},
-  {id:"a350-1000",name:"iniBuilds A350-1000",    range:8700, mach:0.85,  color:"#2ec4b6", w:{oew:348567,mzfw:485017,mtow:679024,mfw:269978,paxT:350}},
-  {id:"a340-600", name:"Aerosoft/Toliss A340-600 Pro", range:7800, mach:0.82, color:"#c77dff", w:{oew:402522,mzfw:553360,mtow:837756,mfw:361600,paxT:380}},
-  {id:"e170",     name:"FlightSimStudio E170",   range:2150, mach:0.78,  color:"#ff6b6b", w:{oew:48172, mzfw:68123, mtow:85098, mfw:21000, paxT:72}},
-  {id:"e175",     name:"FlightSimStudio E175",   range:2250, mach:0.78,  color:"#ffd166", w:{oew:50384, mzfw:69887, mtow:85517, mfw:21000, paxT:78}},
-  {id:"fnx-a319", name:"Fenix A319",             range:3750, mach:0.78,  color:"#5c7cfa", w:{oew:93171, mzfw:128970,mtow:168653,mfw:42600, paxT:130}},
-  {id:"fnx-a320", name:"Fenix A320",             range:3300, mach:0.78,  color:"#f783ac", w:{oew:96518, mzfw:137789,mtow:171961,mfw:42600, paxT:150}},
-  {id:"fnx-a321", name:"Fenix A321",             range:3200, mach:0.78,  color:"#a9e34b", w:{oew:108441,mzfw:162701,mtow:206132,mfw:47100, paxT:185}}
+  {id:"b737-700", sb:"B737", name:"PMDG 737-700",           range:3260, mach:0.785, color:"#4da3ff", w:{oew:84119, mzfw:121700,mtow:154500,mfw:46100, paxT:126}},
+  {id:"b777-200er", sb:"B772",name:"PMDG 777-200ER",        range:7065, mach:0.84,  color:"#ff9f43", w:{oew:312800,mzfw:442000,mtow:656000,mfw:301500,paxT:301}},
+  {id:"a350-900", sb:"A359", name:"iniBuilds A350-900",     range:8100, mach:0.85,  color:"#4cd58a", w:{oew:312567,mzfw:431445,mtow:590839,mfw:238827,paxT:300}},
+  {id:"a350-1000", sb:"A35K",name:"iniBuilds A350-1000",    range:8700, mach:0.85,  color:"#2ec4b6", w:{oew:348567,mzfw:485017,mtow:679024,mfw:269978,paxT:350}},
+  {id:"a340-600", sb:"A346", name:"Aerosoft/Toliss A340-600 Pro", range:7800, mach:0.82, color:"#c77dff", w:{oew:402522,mzfw:553360,mtow:837756,mfw:361600,paxT:380}},
+  {id:"e170", sb:"E170",     name:"FlightSimStudio E170",   range:2150, mach:0.78,  color:"#ff6b6b", w:{oew:48172, mzfw:68123, mtow:85098, mfw:21000, paxT:72}},
+  {id:"e175", sb:"E175",     name:"FlightSimStudio E175",   range:2250, mach:0.78,  color:"#ffd166", w:{oew:50384, mzfw:69887, mtow:85517, mfw:21000, paxT:78}},
+  {id:"fnx-a319", sb:"A319", name:"Fenix A319",             range:3750, mach:0.78,  color:"#5c7cfa", w:{oew:93171, mzfw:128970,mtow:168653,mfw:42600, paxT:130}},
+  {id:"fnx-a320", sb:"A320", name:"Fenix A320",             range:3300, mach:0.78,  color:"#f783ac", w:{oew:96518, mzfw:137789,mtow:171961,mfw:42600, paxT:150}},
+  {id:"fnx-a321", sb:"A321", name:"Fenix A321",             range:3200, mach:0.78,  color:"#a9e34b", w:{oew:108441,mzfw:162701,mtow:206132,mfw:47100, paxT:185}}
 ];
 const PALETTE=["#f72585","#90be6d","#00b4d8","#f9c74f","#b5179e","#8ecae6"];
 const NM=1.852, R_EARTH=6371.0088, SOUND_FL350=573; // kt
@@ -477,7 +489,65 @@ $("apt").addEventListener("change",()=>{
 $("aptf").addEventListener("change",loadAirports);
 map.on("moveend",()=>{clearTimeout(apTimer);apTimer=setTimeout(loadAirports,150);});
 
+/* ---------- Vol aléatoire (durée cible = champ « minutes » du temps de vol) ---------- */
+const lonNear=(lon,ref)=>{let l=lon;while(l-ref>180)l-=360;while(l-ref<-180)l+=360;return l;};
+function nearestAirport(lat,lon,maxKm=15){
+  let best=null,bd=maxKm;
+  for(const p of AIRPORTS){if(!p[1])continue;const d=haversineKm({lat,lon},{lat:p[3],lon:p[4]});if(d<bd){bd=d;best=p;}}
+  return best;
+}
+function randomFlight(){
+  const cur=aircraft().find(a=>a.id===st.sel)||aircraft()[0], info=$("rndinfo");
+  const T=(+$("tmin").value||0)/60;
+  if(T<=OVER_H+0.05){info.textContent="Durée trop courte : essayez au moins 25 min.";return;}
+  const tol=Math.max(5/60,0.08*T), allowed=$("rndt").value, rMax=effRadiusNm(cur);
+  const pool=AIRPORTS.filter(p=>p[1]&&allowed.includes(p[5]));
+  const candidates=o=>{
+    const c=[];
+    for(const p of pool){
+      if(p===o)continue;
+      const d=haversineKm({lat:o.lat,lon:o.lon},{lat:p[3],lon:p[4]})/NM;
+      if(d<30||d>rMax)continue;
+      const t=flightH(d,cur);
+      if(Math.abs(t-T)<=tol)c.push({p,d,t,w:Math.sqrt(p[6]+1)});
+    }
+    return c;
+  };
+  let org=null,cands=[];
+  if($("rndo").checked){
+    const origins=AIRPORTS.filter(p=>p[1]&&p[6]>=20), tw=origins.reduce((t,p)=>t+Math.sqrt(p[6]),0);
+    for(let k=0;k<80&&!cands.length;k++){
+      let x=Math.random()*tw, p=origins[origins.length-1];
+      for(const q of origins){x-=Math.sqrt(q[6]);if(x<=0){p=q;break;}}
+      org={lat:p[3],lon:p[4],name:p[2]+" ("+(p[0]||p[1])+")",code:p[0]||p[1],ap:p};
+      cands=candidates(org);
+    }
+  }else{
+    const na=nearestAirport(st.origin.lat,st.origin.lon);
+    org={lat:st.origin.lat,lon:st.origin.lon,name:st.origin.name,code:na?(na.slice?na[0]||na[1]:""):"",ap:na};
+    cands=candidates(org);
+  }
+  if(!cands.length){info.textContent="Aucune destination trouvée pour "+fmtH(T)+" avec ce type d'avion et ces filtres. Essayez une autre durée ou « Tous ».";return;}
+  let r=Math.random()*cands.reduce((a,c)=>a+c.w,0), pick=cands[cands.length-1];
+  for(const c of cands){r-=c.w;if(r<=0){pick=c;break;}}
+  const p=pick.p;
+  $("tr").checked=true;
+  if($("rndo").checked)st.origin={lat:org.lat,lon:org.lon,name:org.name};
+  st.dest={lat:p[3],lon:p[4]};
+  render();
+  map.fitBounds([[org.lat,org.lon],[p[3],lonNear(p[4],org.lon)]],{padding:[70,70],maxZoom:8});
+  const dest=p[2]+" ("+(p[0]||p[1])+")";
+  let h="<b>"+esc(org.name)+"</b> → <b>"+esc(dest)+"</b><br>"+fmt(pick.d)+" · ≈ "+fmtH(pick.t)+" (cible "+fmtH(T)+")";
+  const oc=org.ap?(org.ap[0]||org.ap[1]):"";
+  if(oc&&cur.sb&&p[0]){
+    h+='<br><a href="https://dispatch.simbrief.com/options/custom?orig='+encodeURIComponent(oc)+'&dest='+encodeURIComponent(p[0])+'&type='+cur.sb+'" target="_blank" rel="noopener" style="color:var(--acc)">Préparer ce vol sur SimBrief ↗</a>';
+  }
+  info.innerHTML=h;
+}
+$("rnd").onclick=randomFlight;
+
 render();
+if($("apt").checked){apLayer.addTo(map);loadAirports();}   // aéroports affichés par défaut
 </script>
 </body>
 </html>
