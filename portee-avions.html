@@ -81,7 +81,7 @@
           <option value="LMS">Tous (y c. petits aérodromes)</option>
         </select>
         <div class="sub" style="margin-top:4px"><span class="lg" style="background:#1fae5b"></span>dans le temps choisi <span class="lg" style="background:#e0b43c"></span>à portée, plus long <span class="lg" style="background:#6b7785"></span>hors portée</div>
-        <div class="sub" style="margin-top:2px">Gros cercle = international · moyen = régional · petit = aérodrome</div>
+        <div class="sub" style="margin-top:2px">Très gros cercle = international · moyen = régional · point = petit aérodrome</div>
       </div>
       <div class="sub" id="apinfo" style="margin-left:26px"></div>
       <div class="row" style="margin-top:8px">
@@ -447,7 +447,7 @@ function loadAirports(){
   }
   cand.sort((x,y)=>apTier(x[0])-apTier(y[0]));
   // anti-encombrement : une seule pastille par case de l'écran, les plus importants d'abord
-  const CELL={0:44,1:44,2:30,3:30,4:22}, used=new Set(); let cnt=0, hid=0;
+  const CELL={0:60,1:60,2:34,3:34,4:20}, used=new Set(); let cnt=0, hid=0;
   for(const [p,lon] of cand){
     const t=apTier(p), pt=map.latLngToContainerPoint([p[3],lon]), cs=CELL[t];
     const key=t+":"+Math.floor(pt.x/cs)+","+Math.floor(pt.y/cs);
@@ -457,7 +457,7 @@ function loadAirports(){
     if(blocked||cnt>=700){hid++;continue;}
     used.add(key);
     const big=p[5]==="L", mid=p[5]==="M";
-    const m=L.circleMarker([p[3],lon],{radius:big?7:mid?4.5:3,weight:big?2.5:1.5,bubblingMouseEvents:false});
+    const m=L.circleMarker([p[3],lon],{radius:big?12:mid?6:3,weight:big?3:1.5,bubblingMouseEvents:false});
     m.bindTooltip(()=>apTip(p));
     m.on("click",()=>{
       const label=p[2]+(p[0]?" ("+p[0]+")":"");
