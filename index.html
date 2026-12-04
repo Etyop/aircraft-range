@@ -458,31 +458,41 @@ function routeShapes(i,shift,group,interactive){
   // rayon limite : en mode temps de vol, rayon du vol + 5 % de marge (jamais au-delà de la portée)
   const rLim=tOn?Math.min(rMax,timeNm(T,cur)*1.05):(onlyReach?rMax:Infinity);
   const f=effTypes();
-  let tot=0, inRange=0; const items=[], sz=map.getSize();
+  let tot=0, inRange=0, offN=0; const items=[], sz=map.getSize();
   for(const j of ADJ[i]){
     const q=AIRPORTS[j];
     const dNm=haversineKm({lat:o[3],lon:o[4]},{lat:q[3],lon:q[4]})/NM;
     tot++;
     if(dNm>rLim)continue;
     inRange++;
-    if(!f.includes(q[5]))continue;
     const path=gcPath({lat:o[3],lon:o[4]},{lat:q[3],lon:q[4]},Math.max(8,Math.min(48,Math.round(dNm/120)))).map(pt=>[pt[0],pt[1]+shift]);
     const end=path[path.length-1], pt=map.latLngToContainerPoint([q[3],end[1]]);
     const off=pt.x<-sz.x*.15||pt.x>sz.x*1.15||pt.y<-sz.y*.15||pt.y>sz.y*1.15;
-    if(off&&q[5]!=="L")continue;   // hors écran : seuls les grands hubs restent tracés
-    items.push({q,dNm,ok:dNm<=rMax,path,end,x:pt.x,y:pt.y,t:apTier(q)});
+    if(off){offN++;if(q[5]!=="L")continue;}   // hors écran : seuls les grands hubs restent tracés
+    items.push({q,dNm,ok:dNm<=rMax,path,end,x:pt.x,y:pt.y,t:apTier(q),inF:f.includes(q[5]),off});
   }
-  // anti-encombrement, comme pour les aéroports : les plus importants d'abord, une seule destination par case d'écran
+  // anti-encombrement : les plus importants d'abord, une seule destination par zone d'écran.
+  // Si ça en laisse trop peu (aéroport de départ avec peu de liaisons, ou très dézoomé), on assouplit par étapes :
+  // d'abord tous les types d'aéroports, puis des zones de plus en plus petites.
   items.sort((a,b)=>a.t-b.t||(b.q[6]-a.q[6]));
-  const acc=[], po=map.latLngToContainerPoint([o[3],o[4]+shift]);
-  acc.push({x:po.x,y:po.y,t:0});
+  const po=map.latLngToContainerPoint([o[3],o[4]+shift]);
+  const pick=(allTypes,scale)=>{
+    const acc=[{x:po.x,y:po.y,t:0}], out=[];
+    for(const it of items){
+      if(!allTypes&&!it.inF)continue;
+      let blocked=false;
+      for(const a of acc){const r=APCELL[a.t]*.85*scale;if((a.t<=it.t||allTypes)&&Math.hypot(a.x-it.x,a.y-it.y)<r){blocked=true;break;}}
+      if(blocked)continue;
+      if(out.length>=maxRoutes())break;
+      acc.push({x:it.x,y:it.y,t:it.t}); out.push(it);
+    }
+    return out;
+  };
+  const target=Math.min(18,items.length);
+  let chosen=[];
+  for(const [at,sc] of [[false,1],[true,1],[true,.6],[true,.35],[true,.2]]){chosen=pick(at,sc);if(chosen.length>=target)break;}
   let shown=0;
-  for(const it of items){
-    let blocked=false;
-    for(const a of acc){const r=APCELL[a.t]*.85;if(a.t<=it.t&&Math.hypot(a.x-it.x,a.y-it.y)<r){blocked=true;break;}}
-    if(blocked)continue;
-    if(shown>=maxRoutes())break;
-    acc.push({x:it.x,y:it.y,t:it.t});
+  for(const it of chosen){
     shown++;
     const ok=it.ok;
     const col=ok?durColor(flightH(it.dNm,cur)):"#7a8696";
@@ -499,10 +509,10 @@ function routeShapes(i,shift,group,interactive){
     }
     dot.addTo(group);
   }
-  return {tot,inRange,shown,tOn,T};
+  return {tot,inRange,shown,tOn,T,offN};
 }
 function routeMsg(code,r){
-  return code+" : "+r.tot+" liaisons"+(r.tOn?", "+r.inRange+" dans le rayon de "+fmtH(r.T):", "+r.inRange+" à portée")+" · "+r.shown+" tracées (zoomez pour en voir plus)";
+  return code+" : "+r.tot+" liaisons"+(r.tOn?", "+r.inRange+" dans le rayon de "+fmtH(r.T):", "+r.inRange+" à portée")+" · "+r.shown+" tracées"+(r.offN?", "+r.offN+" hors écran":"")+" (zoomez pour en voir plus)";
 }
 function showRoutes(p,shift){
   const r=routeShapes(AP_IDX.get(p),shift,hoverLayer,false);
