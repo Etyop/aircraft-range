@@ -556,11 +556,11 @@ function loadAirports(){
   // anti-encombrement : une seule pastille par case de l'écran, les plus importants d'abord
   const CELL={0:35,1:28,2:20}, acc=[]; let cnt=0, hid=0;
   // distance minimale (px) entre deux pastilles : un aéroport est masqué s'il est trop près d'un aéroport de rang supérieur ou égal déjà affiché
-  const ISO=95;   // un aéroport plus petit est quand même affiché si aucun autre pastille n'est à moins de ISO px
+  const ISO_M=62, ISO_S=100;   // un aéroport plus petit est quand même affiché si aucun autre pastille n'est à moins de ISO px
   for(const [p,lon,fill] of cand){
     const t=apTier(p), pt=map.latLngToContainerPoint([p[3],lon]);
     let blocked=false;
-    if(fill){for(const a of acc){if(Math.hypot(a.x-pt.x,a.y-pt.y)<ISO){blocked=true;break;}} if(blocked||cnt>=700)continue;}
+    if(fill){const iso=p[5]==="M"?ISO_M:ISO_S;for(const a of acc){if(Math.hypot(a.x-pt.x,a.y-pt.y)<iso){blocked=true;break;}} if(blocked||cnt>=700)continue;}
     else{
     for(const a of acc){const r=CELL[a.t]*.85;if(a.t<=t&&Math.abs(a.x-pt.x)<r&&Math.abs(a.y-pt.y)<r&&Math.hypot(a.x-pt.x,a.y-pt.y)<r){blocked=true;break;}}
     if(blocked||cnt>=700){hid++;continue;}}
