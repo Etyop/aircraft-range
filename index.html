@@ -544,22 +544,26 @@ function loadAirports(){
   if(!$("apt").checked)return;
   const z=map.getZoom();
   if(z<3){$("apinfo").textContent="Zoomez pour afficher les aéroports.";return;}
-  let f=$("aptf").value; if(f==="auto")f=z<7?"L":z<9?"LM":"LMS";
+  let f=$("aptf").value; const auto=f==="auto"; if(auto)f=z<7?"L":z<9?"LM":"LMS";
   const b=map.getBounds(), w=b.getWest(), e=b.getEast(), s=b.getSouth(), n=b.getNorth();
   const cand=[];
   for(const p of AIRPORTS){
-    if(!f.includes(p[5])||p[3]<s||p[3]>n)continue;
-    for(const k of [-360,0,360]){const lon=p[4]+k; if(lon>=w&&lon<=e)cand.push([p,lon]);}
+    const fill=auto&&!f.includes(p[5]);   // aéroport « de remplissage » : n'apparaît que s'il est isolé
+    if((!fill&&!f.includes(p[5]))||(fill&&p[5]==="S"&&!p[1])||p[3]<s||p[3]>n)continue;
+    for(const k of [-360,0,360]){const lon=p[4]+k; if(lon>=w&&lon<=e)cand.push([p,lon,fill]);}
   }
   cand.sort((x,y)=>apTier(x[0])-apTier(y[0])||(y[0][6]-x[0][6]));
   // anti-encombrement : une seule pastille par case de l'écran, les plus importants d'abord
   const CELL={0:35,1:28,2:20}, acc=[]; let cnt=0, hid=0;
   // distance minimale (px) entre deux pastilles : un aéroport est masqué s'il est trop près d'un aéroport de rang supérieur ou égal déjà affiché
-  for(const [p,lon] of cand){
+  const ISO=95;   // un aéroport plus petit est quand même affiché si aucun autre pastille n'est à moins de ISO px
+  for(const [p,lon,fill] of cand){
     const t=apTier(p), pt=map.latLngToContainerPoint([p[3],lon]);
     let blocked=false;
+    if(fill){for(const a of acc){if(Math.hypot(a.x-pt.x,a.y-pt.y)<ISO){blocked=true;break;}} if(blocked||cnt>=700)continue;}
+    else{
     for(const a of acc){const r=CELL[a.t]*.85;if(a.t<=t&&Math.abs(a.x-pt.x)<r&&Math.abs(a.y-pt.y)<r&&Math.hypot(a.x-pt.x,a.y-pt.y)<r){blocked=true;break;}}
-    if(blocked||cnt>=700){hid++;continue;}
+    if(blocked||cnt>=700){hid++;continue;}}
     acc.push({x:pt.x,y:pt.y,t});
     const big=p[5]==="L", mid=p[5]==="M";
     const m=L.circleMarker([p[3],lon],{radius:big?9:mid?5:3,weight:big?2.5:1.5,bubblingMouseEvents:false});
