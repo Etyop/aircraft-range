@@ -553,7 +553,7 @@ function loadAirports(){
   }
   cand.sort((x,y)=>apTier(x[0])-apTier(y[0])||(y[0][6]-x[0][6]));
   // anti-encombrement : une seule pastille par case de l'écran, les plus importants d'abord
-  const CELL={0:40,1:30,2:20}, acc=[]; let cnt=0, hid=0;
+  const CELL={0:35,1:28,2:20}, acc=[]; let cnt=0, hid=0;
   // distance minimale (px) entre deux pastilles : un aéroport est masqué s'il est trop près d'un aéroport de rang supérieur ou égal déjà affiché
   for(const [p,lon] of cand){
     const t=apTier(p), pt=map.latLngToContainerPoint([p[3],lon]);
