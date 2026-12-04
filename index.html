@@ -442,33 +442,61 @@ const ADJ=(()=>{
   return adj;
 })();
 const hoverLayer=L.layerGroup().addTo(map), pinLayer=L.layerGroup().addTo(map);
+const APCELL={0:90,1:54,2:32};   // cases anti-encombrement des liaisons (px) : plus larges que pour les aéroports
+function effTypes(){const z=map.getZoom();let f=$("aptf").value;if(f==="auto")f=z<7?"L":z<9?"LM":"LMS";return f;}
 function routeShapes(i,shift,group,interactive){
   group.clearLayers();
   const o=AIRPORTS[i], cur=aircraft().find(a=>a.id===st.sel)||aircraft()[0];
-  const rMax=effRadiusNm(cur), onlyReach=$("rtr").checked;
-  let tot=0, reach=0;
+  const rMax=effRadiusNm(cur), tOn=$("tr").checked, onlyReach=$("rtr").checked;
+  const T=(+$("tmin").value||0)/60;
+  // rayon limite : en mode temps de vol, rayon du vol + 5 % de marge (jamais au-delà de la portée)
+  const rLim=tOn?Math.min(rMax,timeNm(T,cur)*1.05):(onlyReach?rMax:Infinity);
+  const f=effTypes();
+  let tot=0, inRange=0; const items=[], sz=map.getSize();
   for(const j of ADJ[i]){
     const q=AIRPORTS[j];
     const dNm=haversineKm({lat:o[3],lon:o[4]},{lat:q[3],lon:q[4]})/NM;
-    tot++; const ok=dNm<=rMax; if(ok)reach++;
-    if(onlyReach&&!ok)continue;
-    const n=Math.max(8,Math.min(48,Math.round(dNm/120)));
-    const path=gcPath({lat:o[3],lon:o[4]},{lat:q[3],lon:q[4]},n).map(pt=>[pt[0],pt[1]+shift]);
-    L.polyline(path,ok?{color:cur.color,weight:1.6,opacity:.65,interactive:false}
-                      :{color:"#7a8696",weight:1,opacity:.4,dashArray:"3 5",interactive:false}).addTo(group);
-    const dot=L.circleMarker([q[3],path[path.length-1][1]],{radius:interactive?5:3.5,weight:1.2,
+    tot++;
+    if(dNm>rLim)continue;
+    inRange++;
+    if(!f.includes(q[5]))continue;
+    const path=gcPath({lat:o[3],lon:o[4]},{lat:q[3],lon:q[4]},Math.max(8,Math.min(48,Math.round(dNm/120)))).map(pt=>[pt[0],pt[1]+shift]);
+    const end=path[path.length-1], pt=map.latLngToContainerPoint([q[3],end[1]]);
+    const off=pt.x<-sz.x*.15||pt.x>sz.x*1.15||pt.y<-sz.y*.15||pt.y>sz.y*1.15;
+    if(off&&q[5]!=="L")continue;   // hors écran : seuls les grands hubs restent tracés
+    items.push({q,dNm,ok:dNm<=rMax,path,end,x:pt.x,y:pt.y,t:apTier(q)});
+  }
+  // anti-encombrement, comme pour les aéroports : les plus importants d'abord, une seule destination par case d'écran
+  items.sort((a,b)=>a.t-b.t||(b.q[6]-a.q[6]));
+  const used=new Set(), po=map.latLngToContainerPoint([o[3],o[4]+shift]);
+  used.add("0:"+Math.floor(po.x/APCELL[0])+","+Math.floor(po.y/APCELL[0]));
+  let shown=0;
+  for(const it of items){
+    let blocked=false;
+    for(let tt=0;tt<=it.t&&!blocked;tt++){const c=APCELL[tt];if(used.has(tt+":"+Math.floor(it.x/c)+","+Math.floor(it.y/c)))blocked=true;}
+    if(blocked)continue;
+    used.add(it.t+":"+Math.floor(it.x/APCELL[it.t])+","+Math.floor(it.y/APCELL[it.t]));
+    shown++;
+    const ok=it.ok;
+    L.polyline(it.path,ok?{color:cur.color,weight:1.6,opacity:.65,interactive:false}
+                         :{color:"#7a8696",weight:1,opacity:.4,dashArray:"3 5",interactive:false}).addTo(group);
+    const dot=L.circleMarker([it.q[3],it.end[1]],{radius:interactive?5:3.5,weight:1.2,
       color:ok?"#ffffff":"#c4ccd8",fillColor:ok?cur.color:"#7a8696",fillOpacity:.95,interactive,bubblingMouseEvents:false});
     if(interactive){
+      const q=it.q;
       dot.bindTooltip(()=>apTip(q));
       dot.on("click",()=>{st.dest={lat:q[3],lon:q[4]};render();});
     }
     dot.addTo(group);
   }
-  return {tot,reach};
+  return {tot,inRange,shown,tOn,T};
+}
+function routeMsg(code,r){
+  return code+" : "+r.tot+" liaisons"+(r.tOn?", "+r.inRange+" dans le rayon de "+fmtH(r.T):", "+r.inRange+" à portée")+" · "+r.shown+" tracées (zoomez pour en voir plus)";
 }
 function showRoutes(p,shift){
   const r=routeShapes(AP_IDX.get(p),shift,hoverLayer,false);
-  $("rtinfo").textContent=(p[0]||p[1])+" : "+r.tot+" liaisons, dont "+r.reach+" à portée de l'avion";
+  $("rtinfo").textContent=routeMsg(p[0]||p[1],r);
 }
 function hideRoutes(){hoverLayer.clearLayers();}
 function drawPinned(){
@@ -477,8 +505,9 @@ function drawPinned(){
   const na=nearestAirport(st.origin.lat,st.origin.lon,25);
   if(!na){$("rtinfo").textContent="Le départ n'est pas un aéroport : pas de liaisons à afficher.";return;}
   const r=routeShapes(AP_IDX.get(na),0,pinLayer,true);
-  $("rtinfo").textContent=(na[0]||na[1])+" : "+r.tot+" liaisons, dont "+r.reach+" à portée de l'avion (clic sur un point = arrivée)";
+  $("rtinfo").textContent=routeMsg(na[0]||na[1],r)+" · clic sur un point = arrivée";
 }
+map.on("moveend",drawPinned);
 const apLayer=L.layerGroup();
 let apMarkers=[], apTimer=null;
 function apTier(p){return p[5]==="L"?0:p[5]==="M"?1:2;}   // priorité d'affichage
