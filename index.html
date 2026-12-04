@@ -543,7 +543,7 @@ function loadAirports(){
   apLayer.clearLayers(); apMarkers=[];
   if(!$("apt").checked)return;
   const z=map.getZoom();
-  if(z<3){$("apinfo").textContent="Zoomez pour afficher les aéroports.";return;}
+  if(z<2){$("apinfo").textContent="Zoomez pour afficher les aéroports.";return;}
   let f=$("aptf").value; const auto=f==="auto"; if(auto)f=z<7?"L":z<9?"LM":"LMS";
   const b=map.getBounds(), w=b.getWest(), e=b.getEast(), s=b.getSouth(), n=b.getNorth();
   const cand=[];
