@@ -11,7 +11,10 @@
   html,body{margin:0;height:100%;font:14px/1.4 system-ui,-apple-system,Segoe UI,Roboto,sans-serif;background:var(--bg);color:var(--txt)}
   #app{display:flex;height:100%}
   #side{width:340px;max-width:45vw;overflow-y:auto;background:var(--panel);border-right:1px solid var(--line);padding:14px;display:flex;flex-direction:column;gap:14px}
-  #map{flex:1;background:#aad3df}
+  #mapwrap{flex:1;min-width:0;position:relative;z-index:0}
+  #map{position:absolute;inset:0;background:#aad3df}
+  #destbox{position:absolute;top:10px;right:10px;z-index:600;width:310px;max-width:calc(100% - 20px);max-height:calc(100% - 50px);overflow-y:auto;background:rgba(24,32,42,.96);border:1px solid var(--line);border-radius:10px;padding:10px 12px;box-shadow:0 4px 18px rgba(0,0,0,.45)}
+  #destbox .hd{display:flex;align-items:center;gap:6px;font-weight:600}#destbox .hd .x{margin-left:auto;font-size:17px}
   h1{font-size:17px;margin:0}
   h2{font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--mut);margin:0 0 6px}
   .sub{color:var(--mut);font-size:12px}
@@ -43,7 +46,7 @@
   .x{background:none;border:0;color:var(--mut);cursor:pointer;font-size:15px;padding:0 4px;flex:none}
   .x:hover{color:#ff6b6b}
   details summary{cursor:pointer;color:var(--mut)}
-  @media(max-width:700px){#app{flex-direction:column-reverse}#side{width:100%;max-width:none;height:48%}#map{height:52%;flex:none}}
+  @media(max-width:700px){#app{flex-direction:column-reverse}#side{width:100%;max-width:none;height:48%}#mapwrap{height:52%;flex:none}#destbox{left:54px;right:8px;top:8px;width:auto;max-width:none;max-height:calc(100% - 16px);padding:8px 10px}}
 </style>
 </head>
 <body>
@@ -60,7 +63,6 @@
       <div class="row" style="margin-top:4px"><button class="b" id="swap">⇅ Inverser</button><button class="b" id="share">🔗 Copier le lien</button></div><div class="sub" id="shareinfo" style="margin-top:2px;word-break:break-all"></div>
       <div id="results"></div>
       <div class="sub" style="margin-top:6px">Ou cliquez sur la carte (ou sur un aéroport) puis choisissez « Départ ici » ou « Arrivée ici ».</div>
-      <div id="destbox" style="display:none;margin-top:8px"><div id="dest"></div></div>
     </section>
 
     <section>
@@ -141,9 +143,12 @@
       </div>
     </details>
 
-    <div class="sub">Portée « typique » = valeur constructeur approximative (config standard). La courbe charge/portée est calculée à partir des poids (profils SimBrief pour A319/A320/A321, A340-600, A350, 737-700, 777-200ER, E170/E175 ; fiches constructeur pour les autres types : masse à vide, MZFW, MTOW, carburant max) par une formule de Breguet calibrée sur cette portée typique : c'est un modèle, pas une mesure dans le sim. Dans le sim, la portée réelle dépend de la masse, du vent et du niveau de vol : ajustez la marge ou la portée de base selon votre expérience.</div>
+    <div class="sub">Portée « typique » = valeur constructeur approximative (config standard). La courbe charge/portée est calculée à partir des poids (profils de base SimBrief de chaque type : masse à vide, MZFW, MTOW, carburant max) par une formule de Breguet calibrée sur cette portée typique : c'est un modèle, pas une mesure dans le sim. Dans le sim, la portée réelle dépend de la masse, du vent et du niveau de vol : ajustez la marge ou la portée de base selon votre expérience.</div>
   </aside>
-  <div id="map"></div>
+  <div id="mapwrap">
+    <div id="map"></div>
+    <div id="destbox" style="display:none"><div id="dest"></div></div>
+  </div>
 </div>
 
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
@@ -431,19 +436,26 @@ function renderDest(list,cur){
   const capable=list.filter(a=>a.id!==cur.id&&okOf(a));
   const need=dNm/(1-$("reserve").value/100), have=rangeAt(cur), ok0=okOf(cur);
   const code=(pt)=>pt.icao||"";
-  let h='<div style="font-weight:600">'+esc(code(st.origin)||"A")+' → '+esc(code(st.dest)||"B")+'</div>';
-  h+='<div><b>'+fmt(dNm)+'</b> · ≈ '+fmtH(flightH(dNm,cur))+' en '+esc(cur.name)+'</div>';
+  let h='<div class="hd"><span>✈ '+esc(code(st.origin)||"A")+' → '+esc(code(st.dest)||"B")+'</span><button class="x" id="dclose" title="Effacer l\'arrivée">✕</button></div>';
+  h+='<div style="margin-top:3px"><b>'+fmt(dNm)+'</b> · ≈ '+fmtH(flightH(dNm,cur))+' en '+esc(cur.name)+'</div>';
   h+='<div class="'+(ok0?"ok":"ko")+'" style="margin-top:2px">'+(ok0?'✔ Faisable avec la charge et la réserve choisies':'✘ Hors de portée (il manque ≈ '+fmt(Math.max(0,need-have))+')')+'</div>';
+  let more="";
   if(cur.rwy&&cur.w){
     const tow=towFor(cur,need), toR=needTO(cur,tow), ldR=cur.rwy*0.7, A1=st.origin.icao&&apByIcao(st.origin.icao), A2=st.dest.icao&&apByIcao(st.dest.icao);
     const chk=(ap,req)=>ap&&ap[8]?(ap[8]*10>=req?'<span class="ok">✔ '+(ap[8]*10).toLocaleString("fr-FR")+' m</span>':'<span class="ko">✘ '+(ap[8]*10).toLocaleString("fr-FR")+' m</span>'):'<span class="sub">piste ?</span>';
-    h+='<div class="sub" style="margin-top:6px">Poids décollage ≈ '+(tow*0.45359237/1000).toFixed(0)+' t · piste mini ≈ '+Math.round(toR/10)*10+' m au départ ('+chk(A1,toR)+'), ≈ '+Math.round(ldR/10)*10+' m à l\'arrivée ('+chk(A2,ldR)+') <i>(estimation indicative)</i></div>';
+    more+='<div class="sub" style="margin-top:6px">Poids décollage ≈ '+(tow*0.45359237/1000).toFixed(0)+' t · piste mini ≈ '+Math.round(toR/10)*10+' m au départ ('+chk(A1,toR)+'), ≈ '+Math.round(ldR/10)*10+' m à l\'arrivée ('+chk(A2,ldR)+') <i>(estimation indicative)</i></div>';
   }
   const can=cur.sb&&code(st.origin)&&code(st.dest);
   h+=can?'<a class="sbtn" target="_blank" rel="noopener" href="https://dispatch.simbrief.com/options/custom?orig='+encodeURIComponent(st.origin.icao)+'&dest='+encodeURIComponent(st.dest.icao)+'&type='+encodeURIComponent(cur.sb)+'">✈ Planifier sur SimBrief ↗</a>'
          :'<a class="sbtn off">SimBrief : choisissez deux aéroports'+(cur.sb?'':' et un type connu')+'</a>';
-  h+='<details style="margin-top:8px"><summary class="sub" style="cursor:pointer">'+capable.length+' autre(s) avion(s) capable(s) sur '+(list.length-1)+'</summary><table>'+capable.map(row).join("")+'</table></details>';
+  // grand écran : infos de piste toujours visibles ; téléphone : elles passent dans « Détails » pour garder la fiche compacte
+  const wide=innerWidth>700;
+  if(wide)h+=more;
+  h+='<details id="dmore" style="margin-top:8px"><summary class="sub" style="cursor:pointer">'+(wide?'':'Pistes et ')+capable.length+' autre(s) avion(s) capable(s) sur '+(list.length-1)+'</summary>'+(wide?'':more)+'<table style="margin-top:6px">'+capable.map(row).join("")+'</table></details>';
   $("dest").innerHTML=h;
+  $("dclose").onclick=()=>$("xD").click();
+  // « Détails » : replié par défaut ; le choix de l'utilisateur est conservé d'un recalcul à l'autre
+  const dm=$("dmore");dm.open=!!st.more;dm.addEventListener("toggle",()=>{st.more=dm.open;});
 }
 const esc=s=>String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
 function gcPath(a,b,n=64){
