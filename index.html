@@ -474,15 +474,15 @@ function routeShapes(i,shift,group,interactive){
   }
   // anti-encombrement, comme pour les aéroports : les plus importants d'abord, une seule destination par case d'écran
   items.sort((a,b)=>a.t-b.t||(b.q[6]-a.q[6]));
-  const used=new Set(), po=map.latLngToContainerPoint([o[3],o[4]+shift]);
-  used.add("0:"+Math.floor(po.x/APCELL[0])+","+Math.floor(po.y/APCELL[0]));
+  const acc=[], po=map.latLngToContainerPoint([o[3],o[4]+shift]);
+  acc.push({x:po.x,y:po.y,t:0});
   let shown=0;
   for(const it of items){
     let blocked=false;
-    for(let tt=0;tt<=it.t&&!blocked;tt++){const c=APCELL[tt];if(used.has(tt+":"+Math.floor(it.x/c)+","+Math.floor(it.y/c)))blocked=true;}
+    for(const a of acc){const r=APCELL[a.t]*.85;if(a.t<=it.t&&Math.hypot(a.x-it.x,a.y-it.y)<r){blocked=true;break;}}
     if(blocked)continue;
     if(shown>=maxRoutes())break;
-    used.add(it.t+":"+Math.floor(it.x/APCELL[it.t])+","+Math.floor(it.y/APCELL[it.t]));
+    acc.push({x:it.x,y:it.y,t:it.t});
     shown++;
     const ok=it.ok;
     const col=ok?durColor(flightH(it.dNm,cur)):"#7a8696";
@@ -553,15 +553,14 @@ function loadAirports(){
   }
   cand.sort((x,y)=>apTier(x[0])-apTier(y[0])||(y[0][6]-x[0][6]));
   // anti-encombrement : une seule pastille par case de l'écran, les plus importants d'abord
-  const CELL={0:56,1:34,2:20}, used=new Set(); let cnt=0, hid=0;
+  const CELL={0:40,1:30,2:20}, acc=[]; let cnt=0, hid=0;
+  // distance minimale (px) entre deux pastilles : un aéroport est masqué s'il est trop près d'un aéroport de rang supérieur ou égal déjà affiché
   for(const [p,lon] of cand){
-    const t=apTier(p), pt=map.latLngToContainerPoint([p[3],lon]), cs=CELL[t];
-    const key=t+":"+Math.floor(pt.x/cs)+","+Math.floor(pt.y/cs);
-    // une case occupée par un aéroport de rang supérieur ou égal bloque aussi les rangs inférieurs
+    const t=apTier(p), pt=map.latLngToContainerPoint([p[3],lon]);
     let blocked=false;
-    for(let tt=0;tt<=t&&!blocked;tt++){const c2=CELL[tt];if(used.has(tt+":"+Math.floor(pt.x/c2)+","+Math.floor(pt.y/c2)))blocked=true;}
+    for(const a of acc){const r=CELL[a.t]*.85;if(a.t<=t&&Math.abs(a.x-pt.x)<r&&Math.abs(a.y-pt.y)<r&&Math.hypot(a.x-pt.x,a.y-pt.y)<r){blocked=true;break;}}
     if(blocked||cnt>=700){hid++;continue;}
-    used.add(key);
+    acc.push({x:pt.x,y:pt.y,t});
     const big=p[5]==="L", mid=p[5]==="M";
     const m=L.circleMarker([p[3],lon],{radius:big?9:mid?5:3,weight:big?2.5:1.5,bubblingMouseEvents:false});
     m.bindTooltip(()=>apTip(p));
