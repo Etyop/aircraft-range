@@ -15,6 +15,10 @@
   #map{position:absolute;inset:0;background:#aad3df}
   #destbox{position:absolute;top:10px;right:10px;z-index:600;width:310px;max-width:calc(100% - 20px);max-height:calc(100% - 50px);overflow-y:auto;background:rgba(24,32,42,.96);border:1px solid var(--line);border-radius:10px;padding:10px 12px;box-shadow:0 4px 18px rgba(0,0,0,.45)}
   #destbox .hd{display:flex;align-items:center;gap:6px;font-weight:600}#destbox .hd .x{margin-left:auto;font-size:17px}
+  #fcol{padding:4px 10px!important;font-size:18px!important;color:var(--txt)!important}
+  #destbox.min #ffields{display:none}
+  #dest:not(:empty){margin-top:8px;padding-top:8px;border-top:1px solid var(--line)}
+  #destbox.min #dest:not(:empty){margin-top:4px;padding-top:0;border-top:0}
   h1{font-size:17px;margin:0}
   h2{font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--mut);margin:0 0 6px}
   .sub{color:var(--mut);font-size:12px}
@@ -46,7 +50,7 @@
   .x{background:none;border:0;color:var(--mut);cursor:pointer;font-size:15px;padding:0 4px;flex:none}
   .x:hover{color:#ff6b6b}
   details summary{cursor:pointer;color:var(--mut)}
-  @media(max-width:700px){#app{flex-direction:column-reverse}#side{width:100%;max-width:none;height:48%}#mapwrap{height:52%;flex:none}#destbox{left:54px;right:8px;top:8px;width:auto;max-width:none;max-height:calc(100% - 16px);padding:8px 10px}}
+  @media(max-width:700px){#app{flex-direction:column-reverse}#side{width:100%;max-width:none;height:48%}#mapwrap{height:52%;flex:none}#destbox{left:54px;right:8px;top:8px;width:auto;max-width:none;max-height:calc(100% - 16px);padding:8px 10px}#destbox .hint{display:none}}
 </style>
 </head>
 <body>
@@ -55,15 +59,6 @@
     <div><h1>✈ Portée des avions</h1><div class="sub">Flight Simulator 2024 · cercle géodésique sur OpenStreetMap</div></div>
 
     <section><h2>Avion</h2><input id="acq" type="text" placeholder="Rechercher : B738, A359, E190…" style="width:100%;margin-bottom:6px"><div id="aclist"></div><div class="sub" style="margin-top:4px">Modèles par type d'avion, valables pour tous les add-ons (PMDG, Fenix, iniBuilds, FlyByWire, Toliss, X-Plane…).</div></section>
-
-    <section>
-      <h2>Vol</h2>
-      <div class="fld"><span class="pin pa">A</span><input id="qO" type="text" autocomplete="off" placeholder="Départ : ICAO, IATA ou ville…"></div>
-      <div class="fld"><span class="pin pb">B</span><input id="qD" type="text" autocomplete="off" placeholder="Arrivée (facultatif)…"><button class="b xb" id="xD" title="Effacer l'arrivée">✕</button></div>
-      <div class="row" style="margin-top:4px"><button class="b" id="swap">⇅ Inverser</button><button class="b" id="share">🔗 Copier le lien</button></div><div class="sub" id="shareinfo" style="margin-top:2px;word-break:break-all"></div>
-      <div id="results"></div>
-      <div class="sub" style="margin-top:6px">Ou cliquez sur la carte (ou sur un aéroport) puis choisissez « Départ ici » ou « Arrivée ici ».</div>
-    </section>
 
     <section>
       <h2>Temps de vol</h2>
@@ -147,7 +142,19 @@
   </aside>
   <div id="mapwrap">
     <div id="map"></div>
-    <div id="destbox" style="display:none"><div id="dest"></div></div>
+    <div id="destbox">
+      <div class="hd"><span id="fctitle">✈ Vol</span><button class="x" id="fcol" title="Réduire / agrandir" aria-label="Réduire ou agrandir">▾</button></div>
+      <div id="fbody">
+       <div id="ffields">
+        <div class="fld" style="margin-top:8px"><span class="pin pa">A</span><input id="qO" type="text" autocomplete="off" placeholder="Départ : ICAO, IATA ou ville…"></div>
+        <div class="fld"><span class="pin pb">B</span><input id="qD" type="text" autocomplete="off" placeholder="Arrivée (facultatif)…"><button class="b xb" id="xD" title="Effacer l'arrivée">✕</button></div>
+        <div class="row" style="margin-top:4px"><button class="b" id="swap">⇅ Inverser</button><button class="b" id="share">🔗 Copier le lien</button></div><div class="sub" id="shareinfo" style="margin-top:2px;word-break:break-all"></div>
+        <div id="results"></div>
+        <div class="sub hint" style="margin-top:6px">Ou cliquez sur la carte (ou sur un aéroport) puis choisissez « Départ ici » ou « Arrivée ici ».</div>
+       </div>
+        <div id="dest"></div>
+      </div>
+    </div>
   </div>
 </div>
 
@@ -422,11 +429,15 @@ function renderList(list){
   });
   if(!box.children.length)box.innerHTML='<div class="sub">Aucun avion ne correspond.</div>';
 }
+function setFcMin(m){$("destbox").classList.toggle("min",m);$("fcol").textContent=m?"▸":"▾";}
 function renderDest(list,cur){
   if(destMarker){map.removeLayer(destMarker);destMarker=null;}
   if(destLine){map.removeLayer(destLine);destLine=null;}
-  if(!st.dest){$("destbox").style.display="none";return;}
-  $("destbox").style.display="";
+  // téléphone : les champs se replient dès que le vol est défini (pour laisser voir la carte) et se rouvrent si l'arrivée est effacée
+  const had=!!st.hadDest;st.hadDest=!!st.dest;
+  if(st.dest&&!had&&innerWidth<=700)setFcMin(true);
+  if(!st.dest&&had)setFcMin(false);
+  if(!st.dest){$("dest").innerHTML="";$("fctitle").textContent="✈ Vol";return;}
   const dKm=haversineKm(st.origin,st.dest), dNm=dKm/NM;
   destMarker=L.circleMarker([st.dest.lat,st.dest.lon],{radius:7,color:"#fff",weight:2,fillColor:"#e63946",fillOpacity:1}).addTo(map);
   destLine=L.polyline(gcPath(st.origin,st.dest),{color:"#e63946",weight:2,dashArray:"4 4"}).addTo(map);
@@ -436,8 +447,8 @@ function renderDest(list,cur){
   const capable=list.filter(a=>a.id!==cur.id&&okOf(a));
   const need=dNm/(1-$("reserve").value/100), have=rangeAt(cur), ok0=okOf(cur);
   const code=(pt)=>pt.icao||"";
-  let h='<div class="hd"><span>✈ '+esc(code(st.origin)||"A")+' → '+esc(code(st.dest)||"B")+'</span><button class="x" id="dclose" title="Effacer l\'arrivée">✕</button></div>';
-  h+='<div style="margin-top:3px"><b>'+fmt(dNm)+'</b> · ≈ '+fmtH(flightH(dNm,cur))+' en '+esc(cur.name)+'</div>';
+  $("fctitle").textContent="✈ "+(code(st.origin)||"A")+" → "+(code(st.dest)||"B");
+  let h='<div><b>'+fmt(dNm)+'</b> · ≈ '+fmtH(flightH(dNm,cur))+' en '+esc(cur.name)+'</div>';
   h+='<div class="'+(ok0?"ok":"ko")+'" style="margin-top:2px">'+(ok0?'✔ Faisable avec la charge et la réserve choisies':'✘ Hors de portée (il manque ≈ '+fmt(Math.max(0,need-have))+')')+'</div>';
   let more="";
   if(cur.rwy&&cur.w){
@@ -453,7 +464,6 @@ function renderDest(list,cur){
   if(wide)h+=more;
   h+='<details id="dmore" style="margin-top:8px"><summary class="sub" style="cursor:pointer">'+(wide?'':'Pistes et ')+capable.length+' autre(s) avion(s) capable(s) sur '+(list.length-1)+'</summary>'+(wide?'':more)+'<table style="margin-top:6px">'+capable.map(row).join("")+'</table></details>';
   $("dest").innerHTML=h;
-  $("dclose").onclick=()=>$("xD").click();
   // « Détails » : replié par défaut ; le choix de l'utilisateur est conservé d'un recalcul à l'autre
   const dm=$("dmore");dm.open=!!st.more;dm.addEventListener("toggle",()=>{st.more=dm.open;});
 }
@@ -510,6 +520,7 @@ map.on("click",e=>{
   pickPopup(e.latlng,na?pt.name:"Ce point de la carte",pt);
 });
 $("swap").onclick=swapFlight;
+$("fcol").onclick=()=>setFcMin(!$("destbox").classList.contains("min"));
 $("xD").onclick=()=>{st.dest=null;$("qD").value="";render();};
 ["reserve","rt","all","load","tr","tmin","rtp","rtr","apt","acq"].forEach(id=>$(id).addEventListener("input",render));
 document.querySelectorAll(".tq").forEach(b=>b.onclick=()=>{$("tmin").value=b.dataset.m;$("tr").checked=true;render();});
