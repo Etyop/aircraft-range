@@ -4,7 +4,7 @@ Live site: https://aircraft-range.pages.dev/
 
 A single-file web tool (`index.html`) that shows, on an OpenStreetMap map, how far an aircraft can fly from any airport, and helps prepare a flight: distance, flight time, feasibility with the chosen payload and reserve, runway estimate, and a one-click link to plan the flight on SimBrief.
 
-- 44 airliner types (Airbus, Boeing, Embraer, Bombardier, ATR, De Havilland, McDonnell Douglas), by aircraft type, so it works with any add-on of the same type.
+- 59 aircraft types, by type so it works with any add-on of the same type: 44 airliners (Airbus, Boeing, Embraer, Bombardier, ATR, De Havilland, McDonnell Douglas) and 15 business jets (Phenom, Citation, Challenger, Global, Learjet, Gulfstream G650, PC-24, HondaJet, Vision Jet).
 - Weights (OEW, MZFW, MTOW, max fuel) come from the SimBrief base profiles; range uses a Breguet formula calibrated on the manufacturer's typical range. It is a model, not a real-world or in-sim measurement.
 - Great-circle range circle, "how far in X minutes" ring, random flight by duration, routes colour-coded by flight time, shareable links.
 - Interface in 13 languages (English default, browser language detected): English, Français, Deutsch, Español, Italiano, Português, Nederlands, Polski, Türkçe, Русский, 中文, 日本語, 한국어.
