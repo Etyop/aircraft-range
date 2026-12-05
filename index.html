@@ -24,14 +24,17 @@
   #map{position:absolute;inset:0;background:#aad3df}
   #destbox{position:absolute;top:10px;right:10px;z-index:600;width:310px;max-width:calc(100% - 20px);max-height:calc(100% - 50px);overflow-y:auto;background:rgba(24,32,42,.96);border:1px solid var(--line);border-radius:10px;padding:10px 12px;box-shadow:0 4px 18px rgba(0,0,0,.45)}
   #destbox .hd{display:flex;align-items:center;gap:6px;font-weight:600}#destbox .hd .x{margin-left:auto;font-size:17px}
-  #acsec>summary{display:flex;flex-wrap:wrap;align-items:center;gap:2px 8px;list-style:none;cursor:pointer;margin:0 0 8px;padding:9px 12px;background:#1d2733;border:1px solid var(--line);border-radius:8px;color:var(--txt)}
-  #acsec>summary:hover{border-color:var(--acc)}
+  #acsec{border:1px solid var(--line);border-radius:10px;overflow:hidden;background:rgba(255,255,255,.02)}
+  #acsec>summary{display:flex;flex-wrap:wrap;align-items:center;gap:2px 8px;list-style:none;cursor:pointer;padding:9px 12px;background:#1d2733;color:var(--txt)}
+  #acsec>summary:hover{background:#243244}
+  #acsec[open]>summary{border-bottom:1px solid var(--line)}
   #acsec>summary::-webkit-details-marker{display:none}
-  #acsec>summary:before{content:"▾";color:var(--acc);font-size:16px;line-height:1}#acsec:not([open])>summary:before{content:"▸"}#acsec:not([open])>summary{margin-bottom:0}
+  #acsec>summary:before{content:"▾";color:var(--acc);font-size:16px;line-height:1}#acsec:not([open])>summary:before{content:"▸"}
   #acsec .acttl{font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--mut);font-weight:600}
   #acsec .acact{margin-left:auto;font-size:12px;font-weight:600;color:var(--acc)}
   #acsec[open] .acChange,#acsec:not([open]) .acHide{display:none}
   #acsec .acsel{flex-basis:100%;font-size:14px;font-weight:600;color:var(--txt)}#acsec[open] .acsel{display:none}
+  #acsec .acbody{padding:10px}
   .rndbar{margin-top:8px;padding-top:8px;border-top:1px solid var(--line)}
   #rnd{background:var(--acc);color:#04111f;border-color:var(--acc);font-weight:700;padding:9px}#rnd:hover{filter:brightness(1.1)}
   #hrnd{margin-left:auto!important;font-size:17px!important;padding:2px 6px!important}#fcol{margin-left:0!important}
@@ -88,7 +91,7 @@
       <select id="lang" class="langsel" data-i18n-title="language"></select>
     </div>
 
-    <section><details id="acsec" open><summary><span class="acttl" data-i18n="hAircraft">Aircraft</span><span class="acact"><span class="acHide" data-i18n="acHide">Hide list</span><span class="acChange" data-i18n="acChange">Change</span></span><span class="acsel" id="acSel"></span></summary><input id="acq" type="text" data-i18n-ph="acSearchPh" placeholder="Search: B738, A359, E190…" style="width:100%;margin-bottom:6px"><div id="aclist"></div><div class="sub" style="margin-top:4px" data-i18n="acNote">Models are by aircraft type, valid for every add-on (PMDG, Fenix, iniBuilds, FlyByWire, Toliss, X-Plane…).</div></details></section>
+    <section><details id="acsec" open><summary><span class="acttl" data-i18n="hAircraft">Aircraft</span><span class="acact"><span class="acHide" data-i18n="acHide">Hide list</span><span class="acChange" data-i18n="acChange">Change</span></span><span class="acsel" id="acSel"></span></summary><div class="acbody"><input id="acq" type="text" data-i18n-ph="acSearchPh" placeholder="Search: B738, A359, E190…" style="width:100%;margin-bottom:6px"><div id="aclist"></div><div class="sub" style="margin-top:4px" data-i18n="acNote">Models are by aircraft type, valid for every add-on (PMDG, Fenix, iniBuilds, FlyByWire, Toliss, X-Plane…).</div></div></details></section>
 
     <section>
       <h2 data-i18n="hRadius">Computed range</h2>
