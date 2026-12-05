@@ -707,7 +707,7 @@ function renderIdeas(){
   const rLim=$("tr").checked?Math.min(rMax,timeNm(T,cur)*1.05):rMax;   // même marge de 5 % que pour les liaisons au survol
   const dist=q=>haversineKm({lat:st.origin.lat,lon:st.origin.lon},{lat:q[3],lon:q[4]})/NM;
   const ok=q=>{const d=dist(q);return d>=30&&d<=rLim&&q[1];};
-  const gaScore=q=>Math.abs((q[8]?q[8]*10:800)-1000)+((q[5]==="G"&&!q[9])?100:0), mil=/Air Force|Naval|Army|Marine Corps|Space Force|Air National Guard/i;
+  const gaScore=q=>Math.abs((q[8]?q[8]*10:800)-1000)+((q[5]==="G"&&!q[9])?100:0), mil=/Air Force|Naval|Army|Marine Corps|Space Force|Air National Guard|Military/i;
   let list=cur.ga?AIRPORTS.filter(q=>q!==na&&(q[5]==="S"||q[5]==="G")&&!mil.test(q[2])&&(q[5]!=="G"||q[8]>0)&&dist(q)>=8&&dist(q)<=rLim&&(!cur.rwy||!q[8]||q[8]*10>=cur.rwy*0.7)):(na?ADJ[AP_IDX.get(na)].map(j=>AIRPORTS[j]).filter(q=>q!==na&&ok(q)):[]);
   // on répartit sur toute la plage de durées (quatre tranches) : le plus populaire de chaque tranche, puis on complète jusqu'à cinq
   const Tmax=flightH(rLim,cur), band=q=>Math.min(3,Math.floor(flightH(dist(q),cur)/Math.max(Tmax,0.01)*4));
@@ -994,6 +994,7 @@ function nearestAirport(lat,lon,maxKm=15){
   for(const p of AIRPORTS){if(!p[1]&&!GA_ON)continue;const d=haversineKm({lat,lon},{lat:p[3],lon:p[4]});if(d<bd){bd=d;best=p;}}
   return best;
 }
+const brg=(a,b)=>{const p1=rad(a.lat),p2=rad(b.lat),dl=rad(b.lon-a.lon);return (deg(Math.atan2(Math.sin(dl)*Math.cos(p2),Math.cos(p1)*Math.sin(p2)-Math.sin(p1)*Math.cos(p2)*Math.cos(dl)))+360)%360;};   // cap initial (°) de a vers b
 function randomFlight(){
   const cur=aircraft().find(a=>a.id===st.sel)||aircraft()[0], info=$("rndinfo");
   const T=(+$("tmin").value||0)/60;
@@ -1024,6 +1025,11 @@ function randomFlight(){
     const na=nearestAirport(st.origin.lat,st.origin.lon);
     org={lat:st.origin.lat,lon:st.origin.lon,name:st.origin.name,code:na?(na.slice?na[0]||na[1]:""):"",ap:na};
     cands=candidates(org);
+    // trajet déjà en plusieurs points : on continue dans la même direction que le début du trajet (cône de ±20°, élargi de 10° en 10° tant qu'aucun aéroport ne convient)
+    if(st.trip.length&&cands.length){
+      const dir=(brg(st.origin,st.trip[0])+180)%360, off=q=>{const x=Math.abs(brg(org,{lat:q[3],lon:q[4]})-dir)%360;return x>180?360-x:x;};
+      for(let lim=20;lim<=180;lim+=10){const f=cands.filter(c=>off(c.p)<=lim);if(f.length){cands=f;break;}}
+    }
   }
   if(!cands.length){info.textContent=t("rndNone",{time:fmtH(T)});return;}
   let r=Math.random()*cands.reduce((a,c)=>a+c.w,0), pick=cands[cands.length-1];
@@ -1181,8 +1187,8 @@ function planLeg(A,B,lim,cands,pen,taken){
 function planStops(){
   const cur=curAc(), P=pts(), pending=!st.dest&&st.trip.length>0;
   const lim=legLimitNm(cur), ga=!!cur.ga, need=cur.rwy?cur.rwy*0.7:0;
-  const mil=/Air Force|Naval|Army|Marine Corps|Space Force|Air National Guard/i;
-  const okAp=q=>ga?(q[5]!=="L"&&!mil.test(q[2])&&(q[5]!=="G"||q[8]>0)&&(!need||!q[8]||q[8]*10>=need)):(q[1]&&(!need||!q[8]||q[8]*10>=need));
+  const mil=/Air Force|Naval|Army|Marine Corps|Space Force|Air National Guard|Military/i;
+  const okAp=q=>ga?(q[5]!=="L"&&!mil.test(q[2])&&(q[5]!=="G"||q[8]>0)&&(!need||!q[8]||q[8]*10>=need)):(q[1]&&icaoOf(q)&&!mil.test(q[2])&&(!need||(q[8]&&q[8]*10>=need)));   // avions de ligne : code ICAO obligatoire (sinon pas de plan SimBrief), piste connue et assez longue
   const pen=q=>ga?((q[5]==="G"&&!q[9]?25:0)+(q[8]?Math.abs(q[8]*10-1000)/100:15)):(q[5]==="L"?-20:q[5]==="M"?-8:10);
   const cands=AIRPORTS.filter(okAp);
   const out=[P[0]]; let added=0, failed=null;
