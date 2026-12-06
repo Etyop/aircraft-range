@@ -49,6 +49,9 @@
   .hdr{display:flex;gap:8px;align-items:flex-start;justify-content:space-between}
   .langsel{width:auto;flex:none;max-width:130px;padding:5px 6px;font-size:12px}
   #sidetoggle{position:absolute;left:10px;top:84px;z-index:600;width:34px;height:34px;padding:0;display:grid;place-items:center;font-size:18px;background:rgba(24,32,42,.96);box-shadow:0 2px 8px rgba(0,0,0,.4)}
+  #sidetoggle .ml{display:none}
+  /* œil barré = masquer le menu (menu visible) ; œil simple = afficher le menu (menu masqué) */
+  #sidetoggle .ic-show{display:none}#app.hide-side #sidetoggle .ic-show{display:block}#app.hide-side #sidetoggle .ic-hide{display:none}
   #darkmap{position:absolute;left:10px;top:126px;z-index:600;width:34px;height:34px;padding:0;display:grid;place-items:center;font-size:16px;background:rgba(24,32,42,.96);box-shadow:0 2px 8px rgba(0,0,0,.4)}
   #map.dark{background:#161b24}#map.dark .leaflet-tile-pane{filter:invert(1) hue-rotate(180deg) brightness(.78) contrast(.92) saturate(.8)}
   #app.hide-side #side{display:none}
@@ -89,7 +92,21 @@
   .x{background:none;border:0;color:var(--mut);cursor:pointer;font-size:15px;padding:0 4px;flex:none}
   .x:hover{color:#ff6b6b}
   details summary{cursor:pointer;color:var(--mut)}
-  @media(max-width:700px){#app{flex-direction:column-reverse}#side{width:100%;max-width:none;height:48%}#mapwrap{height:52%;flex:none}#app.hide-side #mapwrap{height:100%}#destbox{left:54px;right:8px;top:8px;width:auto;max-width:none;max-height:calc(100% - 16px);padding:8px 10px}#destbox .hint{display:none}}
+  @media(max-width:700px){#app{flex-direction:column-reverse}#side{width:100%;max-width:none;height:42%}#mapwrap{height:58%;flex:none}#app.hide-side #mapwrap{height:100%}#destbox{left:54px;right:8px;top:8px;width:auto;max-width:none;max-height:min(calc(100% - 16px),300px);padding:8px 10px}#destbox .hint{display:none}
+    /* téléphone : fiche de vol plus compacte pour laisser voir la carte */
+    #destbox input[type=text],#destbox input[type=number],#destbox select{padding:5px 8px;font-size:13px}
+    #destbox button.b{padding:5px 8px;font-size:13px}
+    #destbox .fld{margin-bottom:3px}#destbox .xb{padding:4px 8px}#destbox .pin{width:20px;height:20px;font-size:11px}
+    #destbox .fld.fixed .nm{padding:4px 8px;font-size:12.5px}
+    #destbox #tripmsg{font-size:11px;line-height:1.35}
+    #destbox .idea{padding:3px 8px;font-size:12px}
+    #destbox #triplist .legrow{padding:3px 8px;font-size:12px}
+    #destbox #routebtns{gap:5px}#destbox #routebtns .b{padding:5px}
+    /* bouton du menu : pastille bleue « ☰ Menu » en bas à gauche de la carte, bien visible */
+    #sidetoggle{top:auto;bottom:30px;width:auto;height:38px;padding:0 14px;display:flex;align-items:center;gap:7px;background:var(--acc);color:#04111f;border-color:#fff;font-weight:700;font-size:15px}
+    #sidetoggle:hover{border-color:#fff;filter:brightness(1.08)}#sidetoggle .ml{display:inline;font-size:14px}
+    #darkmap{top:84px}}
+  #tripdet>summary{list-style:none;cursor:pointer}#tripdet>summary::-webkit-details-marker{display:none}#tripdet>summary:before{content:"▸";margin-right:5px;color:var(--mut)}#tripdet[open]>summary:before{content:"▾"}
 </style>
 </head>
 <body>
@@ -151,7 +168,7 @@
   </aside>
   <div id="mapwrap">
     <div id="map"></div>
-    <button id="sidetoggle" class="b" aria-label="Menu" data-i18n-title="menu">☰</button>
+    <button id="sidetoggle" class="b" aria-label="Menu" data-i18n-title="menu"><svg class="ic-hide" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24"/><line x1="1" y1="1" x2="23" y2="23"/></svg><svg class="ic-show" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M1 12s4-7 11-7 11 7 11 7-4 7-11 7S1 12 1 12z"/><circle cx="12" cy="12" r="3"/></svg><span class="ml" data-i18n="menu">Menu</span></button>
     <button id="darkmap" class="b" aria-label="Dark map" data-i18n-title="mapTheme">🌙</button>
     <div id="destbox">
       <div class="hd"><span id="fctitle">✈ Flight</span><button class="x" id="hrnd" data-i18n-title="rndBtnShort" title="🎲 Random flight" aria-label="Random flight">🎲</button><button class="x" id="fcol" data-i18n-title="fcToggle" title="Collapse / expand" aria-label="Collapse / expand">▾</button></div>
@@ -716,7 +733,7 @@ function renderIdeas(){
   const picked=[],seen=new Set();
   list.forEach(q=>{const k=band(q);if(!seen.has(k)){seen.add(k);picked.push(q);}});
   list.forEach(q=>{if(picked.length<5&&!picked.includes(q))picked.push(q);});
-  list=picked.slice(0,5);
+  list=picked.slice(0,innerWidth<=700?3:5);   // téléphone : 3 idées seulement, pour garder de la place à la carte
   if(!cur.ga&&list.length<3){   // peu de liaisons connues : on complète avec de grands hubs à portée
     const hubs=AIRPORTS.filter(q=>q[5]==="L"&&q!==na&&!list.includes(q)&&ok(q)).sort((a,b)=>b[6]-a[6]).slice(0,5-list.length);
     list=list.concat(hubs);
@@ -1171,7 +1188,9 @@ function renderTrip(){
   P.forEach((p,i)=>L.marker([p.lat,p.lon],{interactive:false,icon:L.divIcon({className:"",html:'<div class="tripdot'+(i===P.length-1&&st.dest?' r':'')+'">'+LET(i)+'</div>',iconSize:[20,20],iconAnchor:[10,10]})}).addTo(tripLayer));
   if(destLine){map.removeLayer(destLine);destLine=null;}   // la dernière étape est déjà tracée en plein
   const n=P.length-1;
-  box.innerHTML='<div class="sub"><b>'+esc(t("trip"))+'</b> · '+esc(t(n>1?"legMany":"legOne",{n}))+' · '+fmt(tot)+' · '+fmtH(tt)+(P.length>2?' · <a href="#" id="tFlat" style="color:var(--acc)">'+esc(t("removeStops"))+'</a>':'')+'</div>'+rows.join("");
+  box.innerHTML='<details id="tripdet"><summary class="sub"><b>'+esc(t("trip"))+'</b> · '+esc(t(n>1?"legMany":"legOne",{n}))+' · '+fmt(tot)+' · '+fmtH(tt)+(P.length>2?' · <a href="#" id="tFlat" style="color:var(--acc)">'+esc(t("removeStops"))+'</a>':'')+'</summary>'+rows.join("")+'</details>';
+  const td=$("tripdet"); td.open=innerWidth>700||!!st.tripOpen;   // téléphone : liste des étapes repliée par défaut (le choix est mémorisé)
+  td.addEventListener("toggle",()=>{if(innerWidth<=700)st.tripOpen=td.open;});
   if($("tFlat"))$("tFlat").onclick=e=>{e.preventDefault();setPts([P[0],P[P.length-1]],!st.dest);render();};
   $("fctitle").textContent="✈ "+ptLab(P[0])+" → "+ptLab(P[P.length-1])+" · "+t(n>1?"legMany":"legOne",{n});
 }
